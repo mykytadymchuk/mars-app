@@ -2,9 +2,10 @@
 session_start();
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+$user = requireAppPermission($usersCollection, $employeesCollection, 'manageOrders');
 require_once __DIR__ . '/services/orderFunctions.php';
-$user = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-if (!$user || !orderIsManager($user)) { header('Location: orders.php'); exit; }
+require_once __DIR__ . '/services/orderServiceFunctions.php';
 use MongoDB\BSON\ObjectId;
 $id = (string) ($_GET['id'] ?? '');
 $order = null;
@@ -13,6 +14,7 @@ if ($id !== '') {
     if (!$order) { header('Location: orders.php'); exit; }
     if (!orderIsResponsibleManager($order, $user) || (string) ($order['status'] ?? '') === 'Готове') { header('Location: order.php?id=' . rawurlencode($id)); exit; }
 }
+$serviceCatalog = orderServiceCatalog($db->selectCollection('orderServices'));
 $customers = [];
 foreach ($customersCollection->find([], ['sort' => ['Прізвище' => 1, 'Назва компанії' => 1]]) as $customer) {
     $customers[] = ['id' => (string) $customer['_id'], 'name' => orderCustomerName($customer), 'phone' => (string) ($customer['Номер телефону'] ?? '')];
@@ -60,6 +62,7 @@ foreach (($order['items'] ?? []) as $itemIndex => $item) {
 }
 $errors = [
     'invalid_customer' => 'Оберіть клієнта зі списку.',
+    'invalid_service' => 'Обрана послуга більше не доступна. Перевірте позиції замовлення.',
     'invalid_items' => 'Додайте хоча б одну коректно заповнену позицію.',
     'file_too_large' => 'Файл завеликий. Максимальний розмір — 20 МБ.',
     'save_failed' => 'Замовлення не вдалося зберегти.'
@@ -76,13 +79,16 @@ $error = $_GET['error'] ?? '';
   <link rel="stylesheet" href="styles/responsive.css" />
 </head>
 <body>
-  <div class="main-header"><img src="src/logo.jpg" alt="mars-logo" id="header-logo" draggable="false" /><div class="header-right-corner"><p id="main-greetings">Вітаю, <?= orderText($_SESSION['username']) ?>!</p></div></div>
+  <div class="main-header"><img src="src/logo.jpg" alt="mars-logo" id="header-logo" draggable="false" /><div class="header-right-corner"><p id="main-greetings">Вітаю, <?= htmlText($_SESSION['username']) ?>!</p></div></div>
   <main class="main-body order-form-page">
     <h1 class="page-title"><?= $order ? 'РЕДАГУВАННЯ ЗАМОВЛЕННЯ' : 'НОВЕ ЗАМОВЛЕННЯ' ?></h1>
     <form action="services/saveOrderProcess.php" method="post" enctype="multipart/form-data" id="order-form">
-      <?php if ($order): ?><input type="hidden" name="orderId" value="<?= orderText($id) ?>" /><?php endif; ?>
-      <div class="form-row customer-autocomplete"><label class="form-element" for="customer-search">Клієнт</label><input id="customer-search" class="text-input" value="<?= orderText($customerLabel) ?>" placeholder="Почніть вводити назву чи прізвище" autocomplete="off" required /><input type="hidden" name="customerId" id="customer-id" value="<?= orderText($customerId) ?>" /><div id="customer-suggestions" class="customer-suggestions" hidden></div></div>
+      <?php if ($order): ?><input type="hidden" name="orderId" value="<?= htmlText($id) ?>" /><?php endif; ?>
+      <div class="form-row customer-autocomplete"><label class="form-element" for="customer-search">Клієнт</label><input id="customer-search" class="text-input" value="<?= htmlText($customerLabel) ?>" placeholder="Почніть вводити назву чи прізвище" autocomplete="off" required /><input type="hidden" name="customerId" id="customer-id" value="<?= htmlText($customerId) ?>" /><div id="customer-suggestions" class="customer-suggestions" hidden></div></div>
       <div class="order-items-header"><h2>Позиції замовлення</h2><button type="button" id="add-order-item" class="add-custom-field-button">+ Додати позицію</button></div>
+      <?php if (!$serviceCatalog['printType']): ?>
+        <p>У списку немає типів друку. <a href="orderServices.php">Додати тип друку</a></p>
+      <?php endif; ?>
       <div id="order-items"></div>
       <div class="form-buttons"><input type="submit" value="<?= $order ? 'Зберегти зміни' : 'Створити замовлення' ?>" class="submit-button" /><button type="button" id="cancel-button">Скасувати</button></div>
     </form>
@@ -92,15 +98,19 @@ $error = $_GET['error'] ?? '';
     const customers = <?= json_encode($customers, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const materials = <?= json_encode($materials, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const initialItems = <?= json_encode($initialItems, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const postworks = ['Підвороти', 'Проклейка', 'Люверси', 'ОПК', 'Глянцева ламінація', 'Матова ламінація'];
-    const printTypes = ['УФ-друк', 'Сольвентний друк', 'Еко-сольвентний друк'];
-    const preparations = ['Різка на лазері', 'Різка на фрезері'];
+    const serviceCatalog = <?= json_encode($serviceCatalog, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const itemContainer = document.getElementById('order-items');
     const customerSearch = document.getElementById('customer-search');
     const customerId = document.getElementById('customer-id');
     const suggestions = document.getElementById('customer-suggestions');
     function option(select, value, label, selected = false) { const node = document.createElement('option'); node.value = value; node.textContent = label; node.selected = selected; select.appendChild(node); }
     function fillSelect(select, values, placeholder, selectedValue = '') { select.replaceChildren(); option(select, '', placeholder, !selectedValue); values.forEach(value => option(select, value, value, value === selectedValue)); }
+    function fillServiceSelect(select, values, placeholder, selectedValue = '') {
+      fillSelect(select, values, placeholder, selectedValue);
+      if (selectedValue && !values.includes(selectedValue)) {
+        option(select, selectedValue, `${selectedValue} (вилучено зі списку)`, true);
+      }
+    }
     function createItem(index, item = {}) {
       const area = document.createElement('section');
       area.className = 'order-item-editor';
@@ -117,9 +127,9 @@ $error = $_GET['error'] ?? '';
         <div class="form-row"><label class="form-element">Коментар друкарю</label><textarea class="text-input order-comment" name="items[${index}][printerComment]">${escapeHtml(item.printerComment || '')}</textarea></div>
         <div class="form-row"><label class="form-element">Коментар постобробнику</label><textarea class="text-input order-comment" name="items[${index}][postworkerComment]">${escapeHtml(item.postworkerComment || '')}</textarea></div>`;
       const printSelect = area.querySelector('.print-type');
-      fillSelect(printSelect, printTypes, 'Оберіть тип друку', item.printType || '');
+      fillServiceSelect(printSelect, serviceCatalog.printType, 'Оберіть тип друку', item.printType || '');
       const preparationSelect = area.querySelector('.preparation');
-      fillSelect(preparationSelect, preparations, 'Не потрібна', item.preparation || '');
+      fillServiceSelect(preparationSelect, serviceCatalog.preparation, 'Не потрібна', item.preparation || '');
       const materialSelect = area.querySelector('.material-name');
       fillSelect(materialSelect, Object.keys(materials), 'Оберіть матеріал', item.materialName || '');
       const postworkBox = area.querySelector('.order-postworks');
@@ -130,12 +140,16 @@ $error = $_GET['error'] ?? '';
       fileDrop.addEventListener('dragover', event => { event.preventDefault(); fileDrop.classList.add('dragover'); });
       fileDrop.addEventListener('dragleave', () => fileDrop.classList.remove('dragover'));
       fileDrop.addEventListener('drop', event => { event.preventDefault(); fileDrop.classList.remove('dragover'); fileInput.files = event.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); });
-      postworks.forEach((postwork, postworkIndex) => {
+      const existingPostworks = item.postworks || [];
+      const postworks = new Set([...serviceCatalog.postwork, ...existingPostworks]);
+      postworks.forEach(postwork => {
         const label = document.createElement('label');
         label.className = 'postwork-option';
         const input = document.createElement('input');
-        input.type = 'checkbox'; input.name = `items[${index}][postworks][]`; input.value = postwork; input.checked = (item.postworks || []).includes(postwork);
-        label.append(input, document.createTextNode(postwork)); postworkBox.appendChild(label);
+        input.type = 'checkbox'; input.name = `items[${index}][postworks][]`; input.value = postwork; input.checked = existingPostworks.includes(postwork);
+        const text = serviceCatalog.postwork.includes(postwork) ? postwork : `${postwork} (вилучено зі списку)`;
+        label.append(input, document.createTextNode(text));
+        postworkBox.appendChild(label);
       });
       const parametersBox = area.querySelector('.material-parameters');
       function renderParameters() {

@@ -4,13 +4,11 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
   exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-  session_destroy();
-  header("Location: login.php");
-  exit;
-}
+require_once __DIR__ . '/services/accessFunctions.php';
+$user = requireAppPermission($usersCollection, $employeesCollection, 'changePassword');
 $currentUsername = $user["Логін"];
+$canChangeUsername = appCan($user, 'changeUsername');
+$_SESSION['edit_account_token'] ??= bin2hex(random_bytes(32));
 $error = $_GET["error"] ?? null;
 ?>
 
@@ -43,10 +41,17 @@ $error = $_GET["error"] ?? null;
     <p class="page-title">РЕДАГУВАННЯ АКАУНТУ</p>
 
     <form action="services/editAccountProcess.php" method="post">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['edit_account_token'], ENT_QUOTES) ?>" />
+      <?php if ($canChangeUsername): ?>
+        <div class="form-row">
+          <label class="form-element" for="username">Логін</label>
+          <input type="text" name="username" id="username" class="text-input" value="<?= htmlspecialchars($currentUsername, ENT_QUOTES) ?>" autocomplete="username" required />
+        </div>
+      <?php endif; ?>
       <div class="form-row">
         <label class="form-element" for="password">Новий пароль</label>
         <div class="password-wrapped">
-          <input type="password" name="password" class="text-input" id="password" minlength="4" />
+          <input type="password" name="password" class="text-input" id="password" minlength="4" autocomplete="new-password" <?= $canChangeUsername ? '' : 'required' ?> />
           <button type="button" id="eye-button" class="eye-button">
             <img src="src/closed-eye.png" alt="" id="eye-icon" />
           </button>
@@ -64,7 +69,10 @@ $error = $_GET["error"] ?? null;
   $messages = [
     "unknown_error" => "Дані не було змінено. Сталася невідома помилка.",
     "empty_password" => "Пароль не може бути порожнім.",
-    "success" => "Пароль було успішно змінено."
+    "invalid_username" => "Введіть коректний логін.",
+    "username_exists" => "Цей логін вже використовується.",
+    "invalid_password" => "Пароль має містити щонайменше 4 символи.",
+    "success" => $canChangeUsername ? "Дані облікового запису збережено." : "Пароль було успішно змінено."
   ];
 
   if (isset($messages[$error])):

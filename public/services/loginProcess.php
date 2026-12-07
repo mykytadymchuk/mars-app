@@ -3,6 +3,7 @@
 session_start();
 
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
 
 $username = trim($_POST["username"] ?? "");
 $password = trim($_POST["password"] ?? "");
@@ -11,7 +12,7 @@ $user = $usersCollection->findOne([
     "Логін" => $username
 ]);
 
-if ($user && password_verify($password, $user["Пароль"])) {
+if ($user && appCan($user, 'signIn') && password_verify($password, $user["Пароль"])) {
 
     $employeeQuery = ["Логін" => $user["Логін"]];
     if (isset($user["Працівник ID"])) {
@@ -31,6 +32,7 @@ if ($user && password_verify($password, $user["Пароль"])) {
     $_SESSION["logged_in"] = true;
     $_SESSION["username"] = $user["Логін"];
     $_SESSION["role"] = $user["Роль"];
+    $_SESSION["user_id"] = (string) $user["_id"];
 
     header("Location: /../main.php");
     exit;

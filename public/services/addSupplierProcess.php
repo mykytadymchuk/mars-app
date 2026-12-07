@@ -2,12 +2,16 @@
 
 session_start();
 
-require_once __DIR__ . '/../../services/databaseConnect.php';
-
 if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
     header("Location: /../login.php");
     exit;
 }
+
+require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageSuppliers', '../login.php');
+
+
 
 $suppliersName = trim($_POST["suppliersName"] ?? "");
 $suppliersPhone = trim($_POST["suppliersPhone"] ?? "");

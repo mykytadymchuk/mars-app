@@ -3,6 +3,8 @@ session_start();
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) { header('Location: ../login.php'); exit; }
 
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageEmployees', '../login.php');
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/chatFunctions.php';
 
@@ -18,7 +20,7 @@ if ($role === '') { header('Location: ../addEmployee.php?error=invalid_role'); e
 if (!preg_match('/^\+380\d{9}$/', $phone)) { header('Location: ../addEmployee.php?error=incorrect_phone_number_format'); exit; }
 
 try {
-    $defaultRoles = ['Менеджер', 'Дизайнер', 'Бухгалтер', 'Друкар', 'Макетник'];
+    $defaultRoles = ['Менеджер', 'Дизайнер', 'Бухгалтер', 'Друкар', 'Працівник постобробки'];
     if ($rolesCollection->countDocuments() === 0) $rolesCollection->insertMany(array_map(fn ($name) => ['Назва' => $name], $defaultRoles));
     if (!$rolesCollection->findOne(['Назва' => $role])) { header('Location: ../addEmployee.php?error=invalid_role'); exit; }
     if ($employeesCollection->findOne(['Номер телефону' => $phone])) { header('Location: ../addEmployee.php?error=employee_exists'); exit; }

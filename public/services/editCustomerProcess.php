@@ -5,6 +5,8 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     exit;
 }
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageCustomers', '../login.php');
 use MongoDB\BSON\ObjectId;
 
 $id = $_POST['id'] ?? '';

@@ -3,6 +3,8 @@
 session_start();
 
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageSuppliers', '../login.php');
 
 use MongoDB\BSON\ObjectId;
 

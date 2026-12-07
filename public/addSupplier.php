@@ -4,13 +4,8 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
     exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
-$currentUsername = $user["Логін"];
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageSuppliers');
 $error = $_GET["error"] ?? null;
 ?>
 

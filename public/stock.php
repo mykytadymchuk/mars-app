@@ -5,13 +5,10 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
     exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+require_once __DIR__ . '/services/viewFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'viewStock');
 require_once __DIR__ . '/services/stockFunctions.php';
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
 $materials = $materialsCollection->find([], ['sort' => ['name' => 1, 'type' => 1]])->toArray();
 $existingIncomes = $incomesCollection->find()->toArray();
 foreach ($existingIncomes as $income) {
@@ -67,7 +64,6 @@ foreach ($materials as $material) {
         $groups[$materialType]['materials'][$materialName]['rows'][] = ['id' => (string) $materialId, 'parameters' => $variation, 'entities' => $entities, 'status' => $status, 'color' => $color];
     }
 }
-function stockText($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 ?>
 <!doctype html>
 <html lang="uk">
@@ -89,9 +85,9 @@ function stockText($value): string { return htmlspecialchars((string) $value, EN
   <form method="get"><div class="main-header">
     <img src="src/logo.jpg" alt="mars-logo" id="header-logo" draggable="false" />
     <div class="search-bar-container"><select name="field" class="search-select">
-      <?php foreach ($fields as $value => $label): ?><option value="<?= stockText($value) ?>" <?= $field === $value ? 'selected' : '' ?>><?= stockText($label) ?></option><?php endforeach; ?>
-    </select><input type="text" name="search" class="search-bar" placeholder="Пошук" value="<?= stockText($search) ?>" /><button class="search-button"><img src="src/search.png" alt="search-button" draggable="false" /></button></div>
-    <div class="header-right-corner"><p id="main-greetings">Вітаю, <?= stockText($_SESSION["username"]) ?>!</p></div>
+      <?php foreach ($fields as $value => $label): ?><option value="<?= htmlText($value) ?>" <?= $field === $value ? 'selected' : '' ?>><?= htmlText($label) ?></option><?php endforeach; ?>
+    </select><input type="text" name="search" class="search-bar" placeholder="Пошук" value="<?= htmlText($search) ?>" /><button class="search-button"><img src="src/search.png" alt="search-button" draggable="false" /></button></div>
+    <div class="header-right-corner"><p id="main-greetings">Вітаю, <?= htmlText($_SESSION["username"]) ?>!</p></div>
   </div></form>
   <main class="main-body">
     <?php if (!$groups): ?><p class="none-message">Матеріалів не знайдено.</p><?php endif; ?>
@@ -99,17 +95,17 @@ function stockText($value): string { return htmlspecialchars((string) $value, EN
       <p class="material-type"><?= $type === 'roll' ? 'Рулонні матеріали' : 'Листові матеріали' ?></p>
       <?php foreach ($typeGroup['materials'] as $group): ?>
         <section class="table">
-          <div class="table-header"><?= stockText($group['name']) ?></div><hr />
+          <div class="table-header"><?= htmlText($group['name']) ?></div><hr />
           <?php foreach ($group['rows'] as $index => $row): ?>
             <?php if ($index > 0): ?><hr /><?php endif; ?>
             <div class="table-element">
               <div class="left-side stock-left-side">
                 <p class="material-number"><?= $index + 1 ?></p>
-                <p class="material-position"><?= stockText($group['name']) ?></p>
-                <?php foreach ($row['parameters'] as $parameter): ?><p class="material-position"><?= stockText($parameter['value']) ?></p><?php endforeach; ?>
+                <p class="material-position"><?= htmlText($group['name']) ?></p>
+                <?php foreach ($row['parameters'] as $parameter): ?><p class="material-position"><?= htmlText($parameter['value']) ?></p><?php endforeach; ?>
                 <div class="multiple-params"><?php foreach ($row['entities'] as $percentage): ?><p class="material-position"><?= rtrim(rtrim(number_format($percentage, 2, '.', ''), '0'), '.') ?>%</p><?php endforeach; ?></div>
               </div>
-              <div class="mid-side"><p>Статус: <span class="stock-status" style="color:<?= $row['color'] ?>"><?= stockText($row['status']) ?></span></p></div>
+              <div class="mid-side"><p>Статус: <span class="stock-status" style="color:<?= $row['color'] ?>"><?= htmlText($row['status']) ?></span></p></div>
             </div>
           <?php endforeach; ?>
         </section>

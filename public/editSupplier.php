@@ -8,18 +8,9 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
 }
 
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageSuppliers');
 
-$user = $usersCollection->findOne([
-    "Логін" => $_SESSION["username"]
-]);
-
-if (!$user) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
-
-$currentUsername = $user["Логін"];
 
 use MongoDB\BSON\ObjectId;
 

@@ -2,10 +2,10 @@
 session_start();
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'files');
 use MongoDB\BSON\ObjectId;
 
-$user = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-if (!$user) { session_destroy(); header('Location: login.php'); exit; }
 $folderId = $_GET['folder'] ?? null;
 $currentFolder = null;
 if ($folderId !== null && $folderId !== '') {
@@ -40,8 +40,8 @@ usort($items, static function ($left, $right): int {
 <?php if ($currentFolder): ?><div class="files-navigation"><span>Поточна папка: <?= htmlspecialchars($currentFolder['Назва']) ?></span></div><?php endif; ?>
 <div class="main-body"><?php if (!$items): ?><p class="none-message">У цій папці ще немає файлів або папок.</p><?php endif; ?>
 <?php foreach ($items as $item): $isFolder = ($item['Тип'] ?? '') === 'folder'; $mime = $item['MIME тип'] ?? ''; $storedFile = $item['Файл'] ?? ''; $isImage = !$isFolder && str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml'; ?>
-<div class="flex-element file-card" <?= $isFolder ? 'data-folder-id="' . htmlspecialchars((string) $item['_id']) . '"' : ($storedFile ? 'data-file-url="src/files/' . rawurlencode($storedFile) . '" data-download-name="' . htmlspecialchars($item['Оригінальна назва'] ?? $item['Назва'] ?? 'file') . '"' : '') ?>>
-<?php if ($isFolder): ?><img src="src/folder.png" alt="folder" class="folder-icon" draggable="false" /><?php elseif ($isImage && $storedFile): ?><img src="src/files/<?= rawurlencode($storedFile) ?>" alt="<?= htmlspecialchars($item['Назва']) ?>" class="files-icon" draggable="false" /><?php else: ?><img src="src/files.png" alt="file" class="file-icon" draggable="false" /><?php endif; ?>
+<div class="flex-element file-card" <?= $isFolder ? 'data-folder-id="' . htmlspecialchars((string) $item['_id']) . '"' : ($storedFile ? 'data-file-url="services/downloadSharedFile.php?id=' . rawurlencode((string) $item['_id']) . '" data-download-name="' . htmlspecialchars($item['Оригінальна назва'] ?? $item['Назва'] ?? 'file') . '"' : '') ?>>
+<?php if ($isFolder): ?><img src="src/folder.png" alt="folder" class="folder-icon" draggable="false" /><?php elseif ($isImage && $storedFile): ?><img src="services/downloadSharedFile.php?id=<?= rawurlencode((string) $item['_id']) ?>&amp;preview=1" alt="<?= htmlspecialchars($item['Назва']) ?>" class="files-icon" draggable="false" /><?php else: ?><img src="src/files.png" alt="file" class="file-icon" draggable="false" /><?php endif; ?>
 <div class="flex-element-main-info-container"><p class="flex-element-name"><?= htmlspecialchars($item['Назва'] ?? '') ?></p></div>
 <?php if (!$isFolder): ?><div class="flex-element-info-container"><hr /><p><span class="row-title">Дата завантаження:</span> <?= htmlspecialchars($item['Дата завантаження'] ?? '') ?></p><p><span class="row-title">Тип:</span> <?= htmlspecialchars($mime ?: 'Файл') ?></p><hr /></div><?php endif; ?>
 <div class="flex-element-edit-container"><p class="flex-element-edit file-edit" data-id="<?= htmlspecialchars((string) $item['_id']) ?>">Редагувати</p><form action="services/deleteFileProcess.php" method="post" class="file-action-form"><input type="hidden" name="id" value="<?= htmlspecialchars((string) $item['_id']) ?>" /><input type="hidden" name="folder" value="<?= htmlspecialchars((string) ($currentFolder['_id'] ?? '')) ?>" /><p class="flex-element-edit file-delete" role="button" tabindex="0">Видалити</p></form></div>

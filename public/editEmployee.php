@@ -5,13 +5,9 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
     exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageEmployees');
 use MongoDB\BSON\ObjectId;
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
 $employeeId = $_GET["id"] ?? null;
 $error = $_GET["error"] ?? null;
 try {
@@ -26,7 +22,7 @@ if (!$employee) {
     exit;
 }
 $roles = $rolesCollection->find()->toArray();
-$defaults = ["Менеджер", "Дизайнер", "Бухгалтер", "Друкар", "Макетник"];
+$defaults = ["Менеджер", "Дизайнер", "Бухгалтер", "Друкар", "Працівник постобробки"];
 if (empty($roles))
     $roles = array_map(fn($name) => ["Назва" => $name], $defaults);
 $reserved = ["_id", "Прізвище", "Ім'я", "Роль", "Номер телефону", "Дата прийняття на роботу", "Фото", "Логін", "Перший пароль"];

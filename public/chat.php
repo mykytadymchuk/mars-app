@@ -5,14 +5,10 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+$currentUser = requireAppPermission($usersCollection, $employeesCollection, 'chat');
 require_once __DIR__ . '/services/chatFunctions.php';
 
-$currentUser = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-if (!$currentUser) {
-    session_destroy();
-    header('Location: login.php');
-    exit;
-}
 
 ensureDirectChatsForUser($currentUser, $usersCollection, $chatsCollection);
 $roomDefinitions = [['key' => 'general', 'type' => 'general', 'name' => 'Загальний чат']];

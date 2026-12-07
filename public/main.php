@@ -7,13 +7,9 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
   exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+$currentUser = requireAppPermission($usersCollection, $employeesCollection, 'changePassword');
 require_once __DIR__ . '/services/chatFunctions.php';
-$currentUser = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-if (!$currentUser) {
-  session_destroy();
-  header('Location: login.php');
-  exit;
-}
 $unreadMessageCount = 0;
 foreach ($chatsCollection->find()->toArray() as $chat) {
   if (canAccessChat($chat, $currentUser)) $unreadMessageCount += unreadCountForChat($chat, $currentUser);
@@ -50,43 +46,65 @@ foreach ($chatsCollection->find()->toArray() as $chat) {
     </div>
   </div>
   <div class="main-body">
+    <?php if (appCan($currentUser, 'viewOrders')): ?>
     <div class="main-function" id="orders-button">
       <img src="src/orders.png" alt="orders" draggable="false" />
       <p>Замовлення</p>
     </div>
-        <div class="main-function" id="customers-button">
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'manageCustomers')): ?>
+    <div class="main-function" id="customers-button">
       <img src="src/customers.png" alt="customers" draggable="false" />
       <p>Клієнти</p>
     </div>
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'manageEmployees')): ?>
     <div class="main-function" id="employees-button">
       <img src="src/employees.png" alt="employees" draggable="false" />
       <p>Персонал</p>
     </div>
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'viewStock')): ?>
     <div class="main-function" id="stock-button">
       <img src="src/stock.png" alt="stock" draggable="false" />
       <p>Склад</p>
     </div>
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'manageIncomes')): ?>
     <div class="main-function" id="incomes-button">
       <img src="src/incomes.png" alt="incomes" draggable="false" />
       <p>Надходження</p>
     </div>
+    <?php endif; ?>
     <div class="main-function" id="chat-button">
       <img src="src/chat.png" alt="chat" draggable="false" />
       <p>Чат</p>
       <?php if ($unreadMessageCount > 0): ?><span id="chat-unread-badge" class="main-chat-unread-badge" data-count="<?= $unreadMessageCount ?>"><?= $unreadMessageCount > 99 ? '99+' : $unreadMessageCount ?></span><?php else: ?><span id="chat-unread-badge" class="main-chat-unread-badge" data-count="0" hidden></span><?php endif; ?>
     </div>
+    <?php if (appCan($currentUser, 'files')): ?>
     <div class="main-function" id="files-button">
       <img src="src/files.png" alt="files" draggable="false" />
       <p>Файли</p>
     </div>
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'viewMaterials')): ?>
     <div class="main-function" id="materials-button">
       <img src="src/materials.png" alt="materials" draggable="false" />
       <p>Матеріали</p>
     </div>
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'manageSuppliers')): ?>
     <div class="main-function" id="suppliers-button">
       <img src="src/suppliers.png" alt="suppliers" draggable="false" />
       <p>Постачальники</p>
     </div>
+    <?php endif; ?>
+    <?php if (appCan($currentUser, 'manageOrderServices')): ?>
+    <a class="main-function main-function-link" id="order-services-button" href="orderServices.php">
+      <img src="src/settings.png" alt="" draggable="false" />
+      <p>Послуги</p>
+    </a>
+    <?php endif; ?>
   </div>
 
   <script>
@@ -116,27 +134,27 @@ foreach ($chatsCollection->find()->toArray() as $chat) {
       window.location.href = "services/logoutProcess.php";
     });
 
-    ordersButton.addEventListener("click", () => {
+    ordersButton?.addEventListener("click", () => {
       window.location.href = "orders.php";
     });
 
-    customersButton.addEventListener("click", () => {
+    customersButton?.addEventListener("click", () => {
       window.location.href = "customers.php";
     });
 
-    employeesButton.addEventListener("click", () => {
+    employeesButton?.addEventListener("click", () => {
       window.location.href = "employees.php";
     });
 
-    stockButton.addEventListener("click", () => {
+    stockButton?.addEventListener("click", () => {
       window.location.href = "stock.php";
     });
 
-    incomesButton.addEventListener("click", () => {
+    incomesButton?.addEventListener("click", () => {
       window.location.href = "incomes.php";
     });
 
-    filesButton.addEventListener("click", () => {
+    filesButton?.addEventListener("click", () => {
       window.location.href = "files.php";
     });
 
@@ -144,11 +162,11 @@ foreach ($chatsCollection->find()->toArray() as $chat) {
       window.location.href = "chat.php";
     });
 
-    materialsButton.addEventListener("click", () => {
+    materialsButton?.addEventListener("click", () => {
       window.location.href = "materials.php";
     });
 
-    suppliersButton.addEventListener("click", () => {
+    suppliersButton?.addEventListener("click", () => {
       window.location.href = "suppliers.php";
     });
 

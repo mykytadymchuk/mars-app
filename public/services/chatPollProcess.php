@@ -8,8 +8,9 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
 }
 require_once __DIR__ . '/../../services/databaseConnect.php';
 require_once __DIR__ . '/chatFunctions.php';
+require_once __DIR__ . '/accessFunctions.php';
 
-$currentUser = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
+$currentUser = signedInUser($usersCollection, $employeesCollection);
 if (!$currentUser) {
     http_response_code(401);
     echo json_encode(['error' => 'unauthorized']);

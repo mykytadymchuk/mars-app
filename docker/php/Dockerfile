@@ -2,6 +2,8 @@ FROM php:8.3-fpm
 
 RUN apt-get update \
     && apt-get install -y \
+        fonts-dejavu-core \
+        weasyprint \
         libssl-dev \
         pkg-config \
         libcurl4-openssl-dev \

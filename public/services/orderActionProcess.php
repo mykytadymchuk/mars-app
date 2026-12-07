@@ -2,11 +2,11 @@
 session_start();
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) { header('Location: ../login.php'); exit; }
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+$user = requireAppPermission($usersCollection, $employeesCollection, 'viewOrders', '../login.php');
 require_once __DIR__ . '/orderFunctions.php';
 use MongoDB\BSON\ObjectId;
 
-$user = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-if (!$user) { session_destroy(); header('Location: ../login.php'); exit; }
 $id = (string) ($_POST['id'] ?? '');
 try { $objectId = new ObjectId($id); } catch (Throwable $e) { header('Location: ../orders.php'); exit; }
 $order = $ordersCollection->findOne(['_id' => $objectId]);

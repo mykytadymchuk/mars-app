@@ -1,6 +1,9 @@
 <?php
 session_start(); if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) { header('Location: login.php'); exit; }
-require_once __DIR__ . '/../services/databaseConnect.php'; use MongoDB\BSON\ObjectId;
+require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'files');
+use MongoDB\BSON\ObjectId;
 $id = $_GET['id'] ?? ''; try { $item = $filesCollection->findOne(['_id' => new ObjectId($id)]); } catch (Exception $e) { $item = null; } if (!$item) { header('Location: files.php'); exit; }
 $back = 'files.php' . (!empty($item['Батьківська папка']) ? '?folder=' . rawurlencode((string) $item['Батьківська папка']) : ''); $error = $_GET['error'] ?? '';
 $messages = ['empty_name' => 'Введіть назву.', 'item_exists' => 'Елемент з такою назвою вже існує в цій папці.'];

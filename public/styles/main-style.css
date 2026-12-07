@@ -67,3 +67,8 @@ body {
   object-fit: contain;
   margin-bottom: 50px;
 }
+
+.main-function-link {
+  color: inherit;
+  text-decoration: none;
+}

@@ -5,16 +5,12 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
   exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+$user = requireAppPermission($usersCollection, $employeesCollection, 'manageEmployees');
 $employeesCollection->updateMany(
   ["\xD0\xA1\xD1\x82\xD0\xB0\xD1\x82\xD1\x83\xD1\x81" => ['$exists' => false]],
   ['$set' => ["\xD0\xA1\xD1\x82\xD0\xB0\xD1\x82\xD1\x83\xD1\x81" => "\xD0\x9F\xD1\x80\xD0\xB0\xD1\x86\xD1\x8E\xD1\x94"]]
 );
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-  session_destroy();
-  header("Location: login.php");
-  exit;
-}
 $searchableFields = ["Прізвище", "Ім'я", "Роль", "Номер телефону"];
 $searchField = $_GET["field"] ?? "";
 $searchValue = trim($_GET["search"] ?? "");
@@ -73,7 +69,10 @@ $employees = $employeesCollection->find($query)->toArray();
       $dismissedStatus = "\xD0\x97\xD0\xB2\xD1\x96\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB5\xD0\xBD\xD0\xBE";
       $status = $employee[$statusField] ?? "\xD0\x9F\xD1\x80\xD0\xB0\xD1\x86\xD1\x8E\xD1\x94";
       $employeeUsername = $employee["\xD0\x9B\xD0\xBE\xD0\xB3\xD1\x96\xD0\xBD"] ?? "";
-      $linkedUser = $employeeUsername !== '' ? $usersCollection->findOne(["Логін" => $employeeUsername]) : null;
+      $linkedUser = $usersCollection->findOne(['Працівник ID' => $employee['_id']]);
+      if (!$linkedUser && $employeeUsername !== '') {
+        $linkedUser = $usersCollection->findOne(['Логін' => $employeeUsername]);
+      }
       $ordersUrl = $linkedUser ? "employeeOrders.php?employeeId=" . rawurlencode((string) $employee["_id"]) : "";
       $firstPassword = $employee["\xD0\x9F\xD0\xB5\xD1\x80\xD1\x88\xD0\xB8\xD0\xB9 \xD0\xBF\xD0\xB0\xD1\x80\xD0\xBE\xD0\xBB\xD1\x8C"] ?? "";
       foreach ($employee as $key => $value) {

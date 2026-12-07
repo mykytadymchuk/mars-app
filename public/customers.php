@@ -5,12 +5,8 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
   exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-  session_destroy();
-  header("Location: login.php");
-  exit;
-}
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageCustomers');
 $searchableFields = ["Прізвище", "Імʼя", "По-батькові", "Назва компанії", "Номер телефону"];
 $searchField = $_GET["field"] ?? "";
 $searchValue = trim($_GET["search"] ?? "");

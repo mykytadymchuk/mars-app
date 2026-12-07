@@ -2,28 +2,28 @@
 
 use MongoDB\BSON\UTCDateTime;
 
-function orderRole($user): string
-{
-    $role = (string) ($user['Роль'] ?? '');
-    foreach (['Менеджер' => 'менеджер', 'Дизайнер' => 'дизайнер', 'Друкар' => 'друкар', 'Макетник' => 'макетник'] as $stored => $normalized) {
-        if ($role === $stored || $role === $normalized) return $normalized;
-    }
-    return function_exists('mb_strtolower') ? mb_strtolower($role, 'UTF-8') : strtolower($role);
-}
+require_once __DIR__ . '/accessFunctions.php';
+require_once __DIR__ . '/viewFunctions.php';
 
-function orderIsManager($user): bool { return orderRole($user) === 'менеджер'; }
-function orderIsDesigner($user): bool { return orderRole($user) === 'дизайнер'; }
+function orderIsManager($user): bool { return appCan($user, 'manageOrders'); }
+function orderIsDesigner($user): bool { return appCan($user, 'designOrders'); }
 function orderDesignerOwns($order, $user): bool { return isset($order['assignedDesignerId'], $user['_id']) && (string) $order['assignedDesignerId'] === (string) $user['_id']; }
-function orderIsPrinter($user): bool { return orderRole($user) === 'друкар'; }
-function orderIsPostworker($user): bool { return orderRole($user) === 'макетник'; }
+function orderIsPrinter($user): bool { return appCan($user, 'printOrders'); }
+function orderIsPostworker($user): bool { return appCan($user, 'postprocessOrders'); }
 function orderVisibleStatuses($user): ?array
 {
-    if (orderIsManager($user)) return null;
+    if (orderIsManager($user) || appRole($user) === 'admin') return null;
     if (orderIsDesigner($user)) return ['Створено', 'Підготовка макету'];
     if (orderIsPrinter($user)) return ['Очікує виконання', 'В роботі', 'Очікування матеріалу'];
     if (orderIsPostworker($user)) return ['Очікує постобробки', 'Постобробка'];
     return [];
 }
+function orderVisibilityFilter($user): array
+{
+    $statuses = orderVisibleStatuses($user);
+    return $statuses === null ? [] : ['status' => ['$in' => $statuses]];
+}
+
 function orderCanView($order, $user): bool
 {
     $statuses = orderVisibleStatuses($user);
@@ -37,7 +37,6 @@ function orderIsResponsibleManager($order, $user): bool
     $responsibleUsername = (string) ($order['createdBy']['username'] ?? '');
     return $responsibleUsername !== '' && $responsibleUsername === (string) ($user['Логін'] ?? '');
 }
-function orderText($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 
 function orderIsSizeParameter(string $name): bool
 {

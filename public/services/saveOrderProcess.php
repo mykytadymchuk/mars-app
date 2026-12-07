@@ -2,12 +2,13 @@
 session_start();
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) { header('Location: ../login.php'); exit; }
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+$user = requireAppPermission($usersCollection, $employeesCollection, 'manageOrders', '../login.php');
 require_once __DIR__ . '/orderFunctions.php';
+require_once __DIR__ . '/orderServiceFunctions.php';
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 
-$user = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-if (!$user || !orderIsManager($user)) { header('Location: ../orders.php'); exit; }
 $orderId = (string) ($_POST['orderId'] ?? '');
 $existing = null;
 if ($orderId !== '') {
@@ -28,17 +29,37 @@ try {
     if (!$customer) $fail('invalid_customer');
     $postedItems = $_POST['items'] ?? [];
     if (!is_array($postedItems) || count($postedItems) < 1 || count($postedItems) > 30) $fail('invalid_items');
-    $allowedPrintTypes = ['УФ-друк', 'Сольвентний друк', 'Еко-сольвентний друк'];
-    $allowedPreparations = ['Різка на лазері', 'Різка на фрезері'];
-    $allowedPostworks = ['Підвороти', 'Проклейка', 'Люверси', 'ОПК', 'Глянцева ламінація', 'Матова ламінація'];
+    $serviceCatalog = orderServiceCatalog($db->selectCollection('orderServices'));
+    $usedSourceIndexes = [];
     $materialsByName = [];
     $items = [];
     $sourceItems = [];
     foreach (array_values($postedItems) as $index => $posted) {
+        if (!is_array($posted)) $fail('invalid_items');
+        $sourceIndex = filter_var($posted['existingIndex'] ?? null, FILTER_VALIDATE_INT);
+        $sourceItem = $existing && $sourceIndex !== false ? ($existing['items'][$sourceIndex] ?? null) : null;
+        if ($sourceItem !== null) {
+            if (isset($usedSourceIndexes[$sourceIndex])) $fail('invalid_items');
+            $usedSourceIndexes[$sourceIndex] = true;
+        }
+
         $printType = trim((string) ($posted['printType'] ?? ''));
         $preparation = trim((string) ($posted['preparation'] ?? ''));
         $materialName = trim((string) ($posted['materialName'] ?? ''));
-        if (!in_array($printType, $allowedPrintTypes, true) || ($preparation !== '' && !in_array($preparation, $allowedPreparations, true)) || $materialName === '') $fail('invalid_items');
+        if ($printType === '' || $materialName === '') $fail('invalid_items');
+        if ((!in_array($printType, $serviceCatalog['printType'], true) && $printType !== ($sourceItem['printType'] ?? null))
+            || ($preparation !== '' && !in_array($preparation, $serviceCatalog['preparation'], true)
+                && $preparation !== ($sourceItem['preparation'] ?? null))) {
+            $fail('invalid_service');
+        }
+
+        $allowedPostworks = array_merge($serviceCatalog['postwork'], orderValues($sourceItem['postworks'] ?? []));
+        $selectedPostworks = $posted['postworks'] ?? [];
+        if (!is_array($selectedPostworks)) $fail('invalid_service');
+        foreach ($selectedPostworks as $postwork) {
+            if (!in_array($postwork, $allowedPostworks, true)) $fail('invalid_service');
+        }
+        $postworks = array_values(array_unique(array_intersect($allowedPostworks, $selectedPostworks)));
         if (!isset($materialsByName[$materialName])) $materialsByName[$materialName] = $materialsCollection->find(['name' => $materialName])->toArray();
         if (!$materialsByName[$materialName]) $fail('invalid_items');
         $postedParameterValues = $posted['parameters'] ?? [];
@@ -84,7 +105,6 @@ try {
             }
             if ($matches && $score > $bestMaterialScore) { $validMaterial = $material; $bestMaterialScore = $score; }
         }
-        $postworks = array_values(array_unique(array_intersect($allowedPostworks, array_map('strval', (array) ($posted['postworks'] ?? [])))));
         $items[] = [
             'printType' => $printType,
             'preparation' => $preparation,
@@ -97,8 +117,7 @@ try {
             'printerComment' => trim((string) ($posted['printerComment'] ?? '')),
             'postworkerComment' => trim((string) ($posted['postworkerComment'] ?? ''))
         ];
-        $sourceIndex = filter_var($posted['existingIndex'] ?? null, FILTER_VALIDATE_INT);
-        $sourceItems[] = $existing && $sourceIndex !== false && isset($existing['items'][$sourceIndex]) ? $existing['items'][$sourceIndex] : null;
+        $sourceItems[] = $sourceItem;
     }
 
     $uploadRoot = __DIR__ . '/../src/orders/' . (string) $objectId . '/';

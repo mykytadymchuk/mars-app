@@ -8,11 +8,10 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
 }
 
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+require_once __DIR__ . '/services/viewFunctions.php';
+$user = requireAppPermission($usersCollection, $employeesCollection, 'viewMaterials');
 
-function materialText($value): string
-{
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-}
 
 $allMaterials = $materialsCollection->find([], ['sort' => ['name' => 1, 'createdAt' => 1]])->toArray();
 $parameterNames = [];
@@ -81,6 +80,7 @@ foreach ($allMaterials as $material) {
 </head>
 
 <body>
+    <?php $canManageMaterials = appCan($user, 'manageMaterials'); ?>
     <form action="" method="get">
         <div class="main-header">
             <img src="src/logo.jpg" alt="mars-logo" id="header-logo" draggable="false" />
@@ -89,16 +89,16 @@ foreach ($allMaterials as $material) {
                     <option value="name" <?= $selectedField === 'name' ? 'selected' : '' ?>>Матеріал</option>
                     <option value="type" <?= $selectedField === 'type' ? 'selected' : '' ?>>Тип</option>
                     <?php foreach ($parameterNames as $parameterName): ?>
-                        <option value="param:<?= materialText($parameterName) ?>" <?= $selectedField === 'param:' . $parameterName ? 'selected' : '' ?>><?= materialText($parameterName) ?></option>
+                        <option value="param:<?= htmlText($parameterName) ?>" <?= $selectedField === 'param:' . $parameterName ? 'selected' : '' ?>><?= htmlText($parameterName) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <input type="text" name="search" id="supplier-search" class="search-bar" placeholder="Пошук" value="<?= materialText($search) ?>">
+                <input type="text" name="search" id="supplier-search" class="search-bar" placeholder="Пошук" value="<?= htmlText($search) ?>">
                 <button class="search-button">
                     <img src="src/search.png" alt="search-button" draggable="false" />
                 </button>
 
             </div>
-            <div class="add-new-item" id="add-new-supplier">+</div>
+            <?php if ($canManageMaterials): ?><div class="add-new-item" id="add-new-material">+</div><?php endif; ?>
 
             <div class="header-right-corner">
                 <p id="main-greetings">Вітаю,
@@ -109,421 +109,6 @@ foreach ($allMaterials as $material) {
 
     </form>
 
-    <?php if (false): ?>
-    <main class="main-body">
-        <p class="material-type">Рулонні матеріали</p>
-        <section class="table">
-            <div class="table-header">Банер</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Банер</p>
-                    <p class="material-position">литий</p>
-                    <div class="multiple-params">
-                        <p class="material-position">110 см</p>
-                        <p class="material-position">137 см</p>
-                        <p class="material-position">160 см</p>
-                        <p class="material-position">220 см</p>
-                        <p class="material-position">250 см</p>
-                        <p class="material-position">320 см</p>
-                    </div>
-                    <p class="material-position">440 г/м2</p>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">2</p>
-                    <p class="material-position">Банер</p>
-                    <p class="material-position">сітка</p>
-                    <div class="multiple-params">
-                        <p class="material-position">220 см</p>
-                        <p class="material-position">320 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">3</p>
-                    <p class="material-position">Банер</p>
-                    <p class="material-position">текстильний блокуючий</p>
-                    <div class="multiple-params">
-                        <p class="material-position">320 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Плівка Oracal</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Плівка Oracal</p>
-                    <p class="material-position">640</p>
-                    <div class="multiple-params">
-                        <p class="material-position">Glossy</p>
-                        <p class="material-position">Matte</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">000</p>
-                        <p class="material-position">010</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">100 см</p>
-                        <p class="material-position">126 см</p>
-                        <p class="material-position">140 см</p>
-                        <p class="material-position">160 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">2</p>
-                    <p class="material-position">Плівка Oracal</p>
-                    <p class="material-position">641</p>
-                    <div class="multiple-params">
-                        <p class="material-position">Glossy</p>
-                        <p class="material-position">Matte</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">000</p>
-                        <p class="material-position">010</p>
-                        <p class="material-position">020</p>
-                        <p class="material-position">019</p>
-                        <p class="material-position">021</p>
-                        <p class="material-position">022</p>
-                        <p class="material-position">025</p>
-                        <p class="material-position">312</p>
-                        <p class="material-position">030</p>
-                        <p class="material-position">031</p>
-                        <p class="material-position">032</p>
-                        <p class="material-position">047</p>
-                        <p class="material-position">034</p>
-                        <p class="material-position">036</p>
-                        <p class="material-position">035</p>
-                        <p class="material-position">404</p>
-                        <p class="material-position">040</p>
-                        <p class="material-position">043</p>
-                        <p class="material-position">042</p>
-                        <p class="material-position">041</p>
-                        <p class="material-position">045</p>
-                        <p class="material-position">562</p>
-                        <p class="material-position">518</p>
-                        <p class="material-position">050</p>
-                        <p class="material-position">065</p>
-                        <p class="material-position">049</p>
-                        <p class="material-position">086</p>
-                        <p class="material-position">067</p>
-                        <p class="material-position">057</p>
-                        <p class="material-position">051</p>
-                        <p class="material-position">098</p>
-                        <p class="material-position">052</p>
-                        <p class="material-position">084</p>
-                        <p class="material-position">053</p>
-                        <p class="material-position">056</p>
-                        <p class="material-position">066</p>
-                        <p class="material-position">054</p>
-                        <p class="material-position">055</p>
-                        <p class="material-position">060</p>
-                        <p class="material-position">613</p>
-                        <p class="material-position">061</p>
-                        <p class="material-position">068</p>
-                        <p class="material-position">062</p>
-                        <p class="material-position">064</p>
-                        <p class="material-position">063</p>
-                        <p class="material-position">800</p>
-                        <p class="material-position">083</p>
-                        <p class="material-position">081</p>
-                        <p class="material-position">082</p>
-                        <p class="material-position">023</p>
-                        <p class="material-position">070</p>
-                        <p class="material-position">073</p>
-                        <p class="material-position">071</p>
-                        <p class="material-position">076</p>
-                        <p class="material-position">074</p>
-                        <p class="material-position">072</p>
-                        <p class="material-position">090</p>
-                        <p class="material-position">091</p>
-                        <p class="material-position">092</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">100 см</p>
-                        <p class="material-position">126 см</p>
-                        <p class="material-position">140 см</p>
-                        <p class="material-position">160 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Плівка Китай</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Плівка Китай</p>
-                    <div class="multiple-params">
-                        <p class="material-position">Glossy</p>
-                        <p class="material-position">Matte</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">White</p>
-                        <p class="material-position">Transparent</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">107 см</p>
-                        <p class="material-position">127 см</p>
-                        <p class="material-position">137 см</p>
-                        <p class="material-position">152 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Блокплівка ARB</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Блокплівка ARB</p>
-                    <div class="multiple-params">
-                        <p class="material-position">106 см</p>
-                        <p class="material-position">127 см</p>
-                        <p class="material-position">137 см</p>
-                        <p class="material-position">152 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Перфоплівка</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Перфоплівка</p>
-                    <div class="multiple-params">
-                        <p class="material-position">98 см</p>
-                        <p class="material-position">106 см</p>
-                        <p class="material-position">127 см</p>
-                        <p class="material-position">137 см</p>
-                        <p class="material-position">152 см</p>
-                    </div>
-                    <p class="material-position">50 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Сіті</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Сіті</p>
-                    <p class="material-position">економ</p>
-                    <div class="multiple-params">
-                        <p class="material-position">125 см</p>
-                        <p class="material-position">155 см</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">150 м</p>
-                        <p class="material-position">300 м</p>
-                    </div>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">2</p>
-                    <p class="material-position">Сіті</p>
-                    <p class="material-position">преміум</p>
-                    <div class="multiple-params">
-                        <p class="material-position">53 см</p>
-                        <p class="material-position">91 см</p>
-                        <p class="material-position">120 см</p>
-                        <p class="material-position">127 см</p>
-                        <p class="material-position">160 см</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">150 г/м2</p>
-                        <p class="material-position">200 г/м2</p>
-                    </div>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Блюбек</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Блюбек</p>
-                    <div class="multiple-params">
-                        <p class="material-position">125 см</p>
-                        <p class="material-position">155 см</p>
-                        <p class="material-position">160 см</p>
-                    </div>
-                    <p class="material-position">300 м</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">Холст</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Холст</p>
-                    <div class="multiple-params">
-                        <p class="material-position">107 см</p>
-                        <p class="material-position">127 см</p>
-                        <p class="material-position">152 см</p>
-                    </div>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <p class="material-type">Листові матеріали</p>
-        <section class="table">
-            <div class="table-header">Акрил</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">Акрил</p>
-                    <div class="multiple-params">
-                        <p class="material-position">Прозорий</p>
-                        <p class="material-position">Білий</p>
-                        <p class="material-position">Молочний</p>
-                        <p class="material-position">Дзеркальний золотий</p>
-                        <p class="material-position">Дзеркальний срібний</p>
-                        <p class="material-position">Чорний</p>
-                        <p class="material-position">Червоний</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">1,5 мм</p>
-                        <p class="material-position">1,7 мм</p>
-                        <p class="material-position">2 мм</p>
-                        <p class="material-position">3 мм</p>
-                        <p class="material-position">4 мм</p>
-                        <p class="material-position">5 мм</p>
-                        <p class="material-position">6 мм</p>
-                    </div>
-                    <p class="material-position">2050 х 3050 мм</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">ПВХ</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">ПВХ</p>
-                    <div class="multiple-params">
-                        <p class="material-position">2 мм</p>
-                        <p class="material-position">3 мм</p>
-                        <p class="material-position">4 мм</p>
-                        <p class="material-position">5 мм</p>
-                    </div>
-                    <div class="multiple-params">
-                        <p class="material-position">2050 х 3050 мм</p>
-                        <p class="material-position">1220 х 3050 мм</p>
-                    </div>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">ХДФ</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">ХДФ</p>
-                    <p class="material-position">2,5 мм</p>
-                    <p class="material-position">2070 х 2850 мм</p>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-        <section class="table">
-            <div class="table-header">АКП</div>
-            <hr />
-            <div class="table-element">
-                <div class="left-side">
-                    <p class="material-number">1</p>
-                    <p class="material-position">АКП</p>
-                    <p class="material-position">3 мм</p>
-                    <div class="multiple-params">
-                        <p class="material-position">1222 х 2440 мм</p>
-                        <p class="material-position">1250 х 3050 мм</p>
-                        <p class="material-position">1250 х 5800 мм</p>
-                        <p class="material-position">1500 х 3050 мм</p>
-                    </div>
-                </div>
-                <div class="right-side">
-                    <p class="material-edit">Редагувати</p>
-                </div>
-            </div>
-        </section>
-
-    </main>
-    <?php endif; ?>
-
     <main class="main-body">
         <?php if (!$hasMaterials): ?>
             <p class="none-message">Не було знайдено жодного матеріалу!</p>
@@ -533,25 +118,25 @@ foreach ($allMaterials as $material) {
             <p class="material-type"><?= $title ?></p>
             <?php foreach ($materialsByType[$type] as $name => $materials): ?>
                 <section class="table">
-                    <div class="table-header"><?= materialText($name) ?></div>
+                    <div class="table-header"><?= htmlText($name) ?></div>
                     <?php foreach ($materials as $number => $material): ?>
                         <?php if ($number > 0): ?><hr /><?php endif; ?>
                         <div class="table-element">
                             <div class="left-side">
                                 <p class="material-number"><?= $number + 1 ?></p>
-                                <p class="material-position"><?= materialText($material['name'] ?? '') ?></p>
+                                <p class="material-position"><?= htmlText($material['name'] ?? '') ?></p>
                                 <?php foreach (($material['parameters'] ?? []) as $parameter): ?>
                                     <?php $values = $parameter['values'] ?? []; ?>
                                     <?php if (count($values) === 1): ?>
-                                        <p class="material-position" title="<?= materialText($parameter['name'] ?? '') ?>"><?= materialText($values[0]) ?></p>
+                                        <p class="material-position" title="<?= htmlText($parameter['name'] ?? '') ?>"><?= htmlText($values[0]) ?></p>
                                     <?php elseif (count($values) > 1): ?>
-                                        <div class="multiple-params" title="<?= materialText($parameter['name'] ?? '') ?>">
-                                            <?php foreach ($values as $value): ?><p class="material-position"><?= materialText($value) ?></p><?php endforeach; ?>
+                                        <div class="multiple-params" title="<?= htmlText($parameter['name'] ?? '') ?>">
+                                            <?php foreach ($values as $value): ?><p class="material-position"><?= htmlText($value) ?></p><?php endforeach; ?>
                                         </div>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
                             </div>
-                            <div class="right-side"><a class="material-edit" href="editMaterial.php?id=<?= urlencode((string) $material['_id']) ?>">Редагувати</a></div>
+                            <?php if ($canManageMaterials): ?><div class="right-side"><a class="material-edit" href="editMaterial.php?id=<?= urlencode((string) $material['_id']) ?>">Редагувати</a></div><?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </section>
@@ -562,21 +147,12 @@ foreach ($allMaterials as $material) {
 
     <script>
         const marsLogo = document.getElementById("header-logo");
-        const addButton = document.getElementById("add-new-supplier");
-        // const editButtons = document.querySelectorAll(".flex-element-edit");
-
-        // editButtons.forEach(button => {
-        //     button.addEventListener("click", function () {
-        //         const supplierId = this.dataset.id;
-        //         window.location.href = `editMaterial.php?id=${materialId}`;
-        //     });
-        // });
-
+        const addButton = document.getElementById("add-new-material");
         marsLogo.addEventListener("click", () => {
             window.location.href = "main.php";
         });
 
-        addButton.addEventListener("click", () => {
+        addButton?.addEventListener("click", () => {
             window.location.href = "addMaterial.php";
         });
     </script>

@@ -5,13 +5,9 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
     exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageCustomers');
 use MongoDB\BSON\ObjectId;
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
 $id = $_GET["id"] ?? "";
 try {
     $customerId = new ObjectId($id);

@@ -5,18 +5,14 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
 	exit;
 }
 require_once __DIR__ . '/../services/databaseConnect.php';
-$user = $usersCollection->findOne(["Логін" => $_SESSION["username"]]);
-if (!$user) {
-	session_destroy();
-	header("Location: login.php");
-	exit;
-}
+require_once __DIR__ . '/services/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageMaterials');
 $error = $_GET["error"] ?? null;
 
 
 
 $roles = $rolesCollection->find()->toArray();
-$defaultRoles = ["Менеджер", "Дизайнер", "Бухгалтер", "Друкар", "Макетник"];
+$defaultRoles = ["Менеджер", "Дизайнер", "Бухгалтер", "Друкар", "Працівник постобробки"];
 if (empty($roles)) {
 	$roles = array_map(fn($role) => ["Назва" => $role], $defaultRoles);
 }

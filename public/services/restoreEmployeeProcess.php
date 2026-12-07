@@ -6,6 +6,8 @@ if (!isset($_SESSION["logged_in"]) || $_SESSION["logged_in"] !== true) {
 }
 
 require_once __DIR__ . '/../../services/databaseConnect.php';
+require_once __DIR__ . '/accessFunctions.php';
+requireAppPermission($usersCollection, $employeesCollection, 'manageEmployees', '../login.php');
 
 use MongoDB\BSON\ObjectId;
 
