@@ -464,7 +464,13 @@
       "value": "50 м"
     }
   ],
-  "percentage": 100
+  "percentage": 98.6205,
+  "lastOrderId": {
+    "$oid": "6b0a01f63ec23979ef06ed3d"
+  },
+  "updatedAt": {
+    "$date": "2026-11-27T22:43:10.443Z"
+  }
 },
 {
   "_id": {
@@ -556,7 +562,13 @@
       "value": "1222 х 2440 мм"
     }
   ],
-  "percentage": 100
+  "percentage": 71.3736,
+  "lastOrderId": {
+    "$oid": "6b09f62d6f56525353073d52"
+  },
+  "updatedAt": {
+    "$date": "2026-11-27T21:51:26.392Z"
+  }
 },
 {
   "_id": {
