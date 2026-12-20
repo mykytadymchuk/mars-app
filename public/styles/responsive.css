@@ -438,7 +438,7 @@ img {
   }
 
   .chat-element {
-    flex: 0 0 170px;
+    flex: 0 0 185px;
     min-width: 0;
     align-items: center;
   }
@@ -455,8 +455,14 @@ img {
     overflow: hidden;
   }
 
+  .chat-info-container-firstrow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
   .chat-name {
-    max-width: 100px;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -562,7 +568,7 @@ img {
   }
 
   .chat-element {
-    flex-basis: 150px;
+    flex-basis: 180px;
   }
 
   .message-row {

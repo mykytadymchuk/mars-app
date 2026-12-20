@@ -144,6 +144,12 @@ try {
     }
     unset($item);
 
+    $requiresPrintFiles = $existing && in_array($existing['status'] ?? '', [
+        'Очікує виконання', 'В роботі', 'Очікування матеріалу',
+        'Очікує постобробки', 'Постобробка', 'Готове до видачі'
+    ], true);
+    if ($requiresPrintFiles && !orderHasPrintFiles($items)) $fail('print_file_required');
+
     $customerName = orderCustomerName($customer);
     $payload = [
         'customerId' => $customerObjectId,
@@ -174,7 +180,12 @@ try {
             foreach ($fileChanges as $change) $entries[] = orderLogEntry($user, $change);
             $operations['$push'] = ['history' => ['$each' => $entries]];
         }
-        $ordersCollection->updateOne(['_id' => $objectId], $operations);
+        $result = $ordersCollection->updateOne([
+            '_id' => $objectId,
+            'status' => $existing['status'] ?? null,
+            'items' => $existing['items'] ?? null
+        ], $operations);
+        if ($result->getMatchedCount() !== 1) $fail('order_changed');
     }
     header('Location: ../order.php?id=' . rawurlencode((string) $objectId));
     exit;

@@ -12,22 +12,13 @@ $user = $usersCollection->findOne([
     "Логін" => $username
 ]);
 
-if ($user && appCan($user, 'signIn') && password_verify($password, $user["Пароль"])) {
+if ($user && password_verify($password, $user["Пароль"])) {
+    $user = activeUserAccount($user, $employeesCollection);
+} else {
+    $user = null;
+}
 
-    $employeeQuery = ["Логін" => $user["Логін"]];
-    if (isset($user["Працівник ID"])) {
-        $employeeQuery = ['$or' => [
-            ["_id" => $user["Працівник ID"]],
-            ["Логін" => $user["Логін"]]
-        ]];
-    }
-
-    $employee = $employeesCollection->findOne($employeeQuery);
-    if ($employee && (($employee["Статус"] ?? "Працює") === "Звільнено")) {
-        header("Location: /../login.php?error=invalid_credentials");
-        exit;
-    }
-
+if ($user) {
     session_regenerate_id(true);
     $_SESSION["logged_in"] = true;
     $_SESSION["username"] = $user["Логін"];

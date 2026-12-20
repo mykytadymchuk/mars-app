@@ -74,6 +74,7 @@
 .chat-picture-container {
   width: 80px;
   height: 80px;
+  flex: 0 0 80px;
 }
 
 .chat-picture {
@@ -95,20 +96,26 @@ hr {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-weight: bold;
 }
 
 .chat-name {
   font-size: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .last-message-sent-time {
   color: rgb(91, 91, 91);
-  font-size: 17px;
+  font-size: 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .chat-info-container {
   flex: 1;
+  min-width: 0;
   margin: 10px;
   display: flex;
   flex-direction: column;
@@ -226,6 +233,19 @@ hr {
   gap: 10px;
 }
 
+.chat-day-heading {
+  align-self: center;
+  flex-shrink: 0;
+  margin: 6px 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background-color: #eeeded;
+  color: rgb(79, 79, 79);
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+}
+
 .message-row {
   border: solid 2px rgba(0, 0, 0, 0.34);
   border-radius: 10px;
@@ -255,6 +275,8 @@ hr {
   flex-direction: column;
   gap: 10px;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 #my-message-row {
@@ -275,8 +297,12 @@ hr {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .message-sent-time {
   color: rgb(79, 79, 79);
+  font-size: 14px;
+  margin-left: auto;
 }

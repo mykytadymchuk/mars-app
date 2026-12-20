@@ -108,6 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $activeTitle = $activeChat ? $chatTitle($activeChat) : 'Загальний чат';
 $activePhoto = $activeChat ? $chatPhoto($activeChat) : 'src/no-profile-photo.png';
 $activeMessages = $activeChat['messages'] ?? [];
+$today = chatToday();
+$lastMessageDay = '';
 ?>
 <!doctype html>
 <html lang="uk">
@@ -143,7 +145,7 @@ $activeMessages = $activeChat['messages'] ?? [];
             <div class="chat-picture-container"><img src="<?= chatEscape($chat['_photo']) ?>" alt="chat-picture" class="chat-picture" draggable="false" /></div>
             <div class="chat-info-container"><div class="chat-info-container-firstrow">
               <p class="chat-name"><?= chatEscape($chat['_displayName']) ?><?php if ($chat['_unreadCount'] > 0): ?> <span class="unread-badge"><?= $chat['_unreadCount'] > 99 ? '99+' : $chat['_unreadCount'] ?></span><?php endif; ?></p>
-              <p class="last-message-sent-time"><?= $latest ? chatEscape(chatMessageTime($latest['sentAt'] ?? null)) : '' ?></p>
+              <p class="last-message-sent-time"><?= chatEscape(chatSidebarTime($latest['sentAt'] ?? null, $today)) ?></p>
             </div><div class="chat-info-container-secondrow"><?= chatEscape($latest['text'] ?? 'Повідомлень ще немає') ?></div></div>
           </a>
           <?php if ($index < count($visibleChats) - 1): ?><hr /><?php endif; ?>
@@ -155,6 +157,11 @@ $activeMessages = $activeChat['messages'] ?? [];
       <div class="active-chat-header"><img src="<?= chatEscape($activePhoto) ?>" alt="active-chat-picture" class="active-chat-picture" /><p class="active-chat-name"><?= chatEscape($activeTitle) ?></p></div>
       <div class="active-chat-main">
         <?php foreach ($activeMessages as $message): ?>
+          <?php $messageDay = chatMessageDay($message['sentAt'] ?? null); ?>
+          <?php if ($messageDay !== '' && $messageDay !== $lastMessageDay): ?>
+            <p class="chat-day-heading" data-day="<?= chatEscape($messageDay) ?>"><?= chatEscape($messageDay === $today ? 'сьогодні' : $messageDay) ?></p>
+            <?php $lastMessageDay = $messageDay; ?>
+          <?php endif; ?>
           <?php $mine = (string) ($message['senderId'] ?? '') === (string) $currentUser['_id']; $senderEmployee = $employeeByUserId[(string) ($message['senderId'] ?? '')] ?? null; $senderPhoto = $senderEmployee && !empty($senderEmployee['Фото']) ? 'src/employees/' . rawurlencode((string) $senderEmployee['Фото']) : 'src/no-profile-photo.png'; ?>
           <div class="message-row-container" <?= $mine ? 'id="my-message-row"' : '' ?>><div class="message-row" <?= $mine ? 'id="my-message"' : '' ?>>
             <img src="<?= chatEscape($senderPhoto) ?>" alt="sender-photo" class="sender-photo" />
@@ -179,10 +186,20 @@ $activeMessages = $activeChat['messages'] ?? [];
     const messageForm = document.getElementById("message-form");
     const messageInput = document.getElementById("message-input");
     let messageCount = <?= count($activeMessages) ?>;
+    let today = <?= json_encode($today) ?>;
+    let lastMessageDay = <?= json_encode($lastMessageDay) ?>;
     let polling = false;
     messageWindow.scrollTop = messageWindow.scrollHeight;
 
     function appendMessage(message) {
+      if (message.day && message.day !== lastMessageDay) {
+        const heading = document.createElement("p");
+        heading.className = "chat-day-heading";
+        heading.dataset.day = message.day;
+        heading.textContent = message.day === today ? "сьогодні" : message.day;
+        messageWindow.appendChild(heading);
+        lastMessageDay = message.day;
+      }
       const rowContainer = document.createElement("div");
       rowContainer.className = "message-row-container";
       if (message.mine) rowContainer.id = "my-message-row";
@@ -281,9 +298,16 @@ $activeMessages = $activeChat['messages'] ?? [];
     }
 
     function applyChatData(data) {
+      if (data.today !== today) {
+        today = data.today;
+        messageWindow.querySelectorAll(".chat-day-heading").forEach(heading => {
+          heading.textContent = heading.dataset.day === today ? "сьогодні" : heading.dataset.day;
+        });
+      }
       if (data.messageCount > messageCount) {
-        data.messages.filter(message => !message.mine).forEach(message => showNotification(`Нове повідомлення від ${message.senderName}: ${message.text}`));
-        data.messages.forEach(appendMessage);
+        const newMessages = data.messages.slice(-(data.messageCount - messageCount));
+        newMessages.filter(message => !message.mine).forEach(message => showNotification(`Нове повідомлення від ${message.senderName}: ${message.text}`));
+        newMessages.forEach(appendMessage);
         messageCount = data.messageCount;
         messageWindow.scrollTop = messageWindow.scrollHeight;
       }

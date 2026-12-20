@@ -32,21 +32,30 @@ function appCan($user, string $permission): bool
     };
 }
 
+function activeUserAccount($user, $employeesCollection)
+{
+    $employee = isset($user['Працівник ID'])
+        ? $employeesCollection->findOne(['_id' => $user['Працівник ID']])
+        : null;
+    $employee ??= $employeesCollection->findOne(['Логін' => $user['Логін']]);
+
+    if (($employee['Статус'] ?? '') === 'Звільнено') return null;
+    if (isset($employee['Роль'])) $user['Роль'] = $employee['Роль'];
+    return appCan($user, 'signIn') ? $user : null;
+}
+
 function signedInUser($usersCollection, $employeesCollection)
 {
     if (($_SESSION['logged_in'] ?? false) !== true || !is_string($_SESSION['username'] ?? null)) return null;
 
     $user = $usersCollection->findOne(['Логін' => $_SESSION['username']]);
-    if (!$user || !appCan($user, 'signIn')) return null;
+    if (!$user) return null;
 
     $userId = (string) $user['_id'];
     if (isset($_SESSION['user_id']) && $_SESSION['user_id'] !== $userId) return null;
 
-    $employeeLink = ['Логін' => $user['Логін']];
-    if (isset($user['Працівник ID'])) {
-        $employeeLink = ['$or' => [['_id' => $user['Працівник ID']], $employeeLink]];
-    }
-    if ($employeesCollection->findOne($employeeLink + ['Статус' => 'Звільнено'])) return null;
+    $user = activeUserAccount($user, $employeesCollection);
+    if (!$user) return null;
 
     $_SESSION['user_id'] = $userId;
     return $user;

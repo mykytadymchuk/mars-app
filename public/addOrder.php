@@ -65,6 +65,8 @@ $errors = [
     'invalid_service' => 'Обрана послуга більше не доступна. Перевірте позиції замовлення.',
     'invalid_items' => 'Додайте хоча б одну коректно заповнену позицію.',
     'file_too_large' => 'Файл завеликий. Максимальний розмір — 20 МБ.',
+    'print_file_required' => 'Додайте файл для друку до кожної позиції без файлу.',
+    'order_changed' => 'Замовлення змінилося. Перевірте поточні дані та повторіть зміни.',
     'save_failed' => 'Замовлення не вдалося зберегти.'
 ];
 $error = $_GET['error'] ?? '';
@@ -122,7 +124,7 @@ $error = $_GET['error'] ?? '';
         <div class="form-row"><label class="form-element">Матеріал</label><select class="text-input material-name" name="items[${index}][materialName]" required></select></div>
         <div class="material-parameters"></div>
         <div class="form-row"><label class="form-element">Постобробка</label><div class="order-postworks"></div></div>
-        <div class="form-row"><label class="form-element">Файл від менеджера</label><div class="order-file-drop"><input class="order-file" type="file" name="items[${index}][managerFile]" /><button type="button" class="order-file-trigger">Оберіть файл або перетягніть сюди</button><span class="order-file-name">Файл не обрано</span></div>${item.managerFileName ? `<p class="existing-file">Поточний файл: ${escapeHtml(item.managerFileName)}</p>` : ''}</div>
+        <div class="form-row"><label class="form-element">Файл від менеджера (необов’язково)</label><div class="order-file-drop"><input class="order-file" type="file" name="items[${index}][managerFile]" /><button type="button" class="order-file-trigger">Оберіть файл або перетягніть сюди</button><span class="order-file-name">Файл не обрано</span></div>${item.managerFileName ? `<p class="existing-file">Поточний файл: ${escapeHtml(item.managerFileName)}</p>` : ''}</div>
         <div class="form-row"><label class="form-element">Коментар дизайнеру</label><textarea class="text-input order-comment" name="items[${index}][designerComment]">${escapeHtml(item.designerComment || '')}</textarea></div>
         <div class="form-row"><label class="form-element">Коментар друкарю</label><textarea class="text-input order-comment" name="items[${index}][printerComment]">${escapeHtml(item.printerComment || '')}</textarea></div>
         <div class="form-row"><label class="form-element">Коментар постобробнику</label><textarea class="text-input order-comment" name="items[${index}][postworkerComment]">${escapeHtml(item.postworkerComment || '')}</textarea></div>`;

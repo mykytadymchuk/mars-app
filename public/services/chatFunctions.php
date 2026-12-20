@@ -78,6 +78,23 @@ function chatMessageTime($date): string
     return '';
 }
 
+function chatMessageDay($date): string
+{
+    if ($date instanceof UTCDateTime) return $date->toDateTime()->setTimezone(new DateTimeZone('Europe/Kyiv'))->format('d.m.Y');
+    return '';
+}
+
+function chatToday(): string
+{
+    return (new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv')))->format('d.m.Y');
+}
+
+function chatSidebarTime($date, string $today): string
+{
+    $day = chatMessageDay($date);
+    return $day === $today ? chatMessageTime($date) : $day;
+}
+
 function chatMessageDate($date): int
 {
     if ($date instanceof UTCDateTime) return (int) $date->toDateTime()->format('U');

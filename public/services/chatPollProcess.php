@@ -113,7 +113,8 @@ $messagePayload = static function ($message) use ($currentUser, $employeeByUserI
         'mine' => $senderId === (string) $currentUser['_id'],
         'photo' => $photo,
         'text' => (string) ($message['text'] ?? ''),
-        'time' => chatMessageTime($message['sentAt'] ?? null)
+        'time' => chatMessageTime($message['sentAt'] ?? null),
+        'day' => chatMessageDay($message['sentAt'] ?? null)
     ];
 };
 
@@ -122,6 +123,7 @@ $after = max(0, (int) ($_GET['after'] ?? $_POST['after'] ?? 0));
 $newMessages = [];
 for ($i = $after, $count = count($allMessages); $i < $count; $i++) $newMessages[] = $messagePayload($allMessages[$i]);
 
+$today = chatToday();
 $chatList = [];
 foreach ($chatsCollection->find()->toArray() as $item) {
     if (!canAccessChat($item, $currentUser)) continue;
@@ -131,10 +133,10 @@ foreach ($chatsCollection->find()->toArray() as $item) {
         'name' => $titleFor($item),
         'photo' => $photoFor($item),
         'preview' => (string) ($latest['text'] ?? 'Повідомлень ще немає'),
-        'time' => $latest ? chatMessageTime($latest['sentAt'] ?? null) : '',
+        'time' => chatSidebarTime($latest['sentAt'] ?? null, $today),
         'sortTime' => chatMessageDate($latest['sentAt'] ?? null),
         'unreadCount' => unreadCountForChat($item, $currentUser)
     ];
 }
 usort($chatList, static fn($left, $right) => $right['sortTime'] <=> $left['sortTime']);
-echo json_encode(['messages' => $newMessages, 'messageCount' => count($allMessages), 'chats' => $chatList], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+echo json_encode(['messages' => $newMessages, 'messageCount' => count($allMessages), 'chats' => $chatList, 'today' => $today], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);

@@ -87,6 +87,37 @@ function orderLogEntry($user, string $message): array
     ];
 }
 
+function orderPrintFile($item)
+{
+    if (!empty($item['designerFile']['storedName'])) return $item['designerFile'];
+    if (!empty($item['managerFile']['storedName'])) return $item['managerFile'];
+    return null;
+}
+
+function orderHasPrintFiles($items): bool
+{
+    foreach ($items as $item) {
+        if (orderPrintFile($item) === null) return false;
+    }
+    return count($items) > 0;
+}
+
+function orderPrintDimensionsMm($item, string $orderId): ?array
+{
+    $file = orderPrintFile($item);
+    if ($file === null) return null;
+
+    $name = basename((string) $file['storedName']);
+    $mime = (string) ($file['mime'] ?? '');
+    $rasterMimes = ['tif' => 'image/tiff', 'tiff' => 'image/tiff', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
+    $rasterMime = in_array($mime, $rasterMimes, true) ? $mime : ($rasterMimes[orderFileExtension($name)] ?? null);
+    if ($rasterMime !== null) {
+        $path = __DIR__ . '/../src/orders/' . $orderId . '/' . $name;
+        return orderFileDimensionsMm($path, $rasterMime);
+    }
+    return isset($file['dimensionsMm']) ? (array) $file['dimensionsMm'] : null;
+}
+
 function orderFileExtension(string $filename): string
 {
     $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
@@ -109,6 +140,115 @@ function receiveOrderFile($upload, string $directory, string $prefix): array
     $dimensions = orderFileDimensionsMm($filePath, $result['mime']);
     if ($dimensions) $result['dimensionsMm'] = $dimensions;
     return $result;
+}
+
+function orderTiffDpi(string $path): ?array
+{
+    $stream = @fopen($path, 'rb');
+    if ($stream === false) return null;
+
+    try {
+        return orderReadTiffDpi($stream);
+    } finally {
+        fclose($stream);
+    }
+}
+
+function orderReadTiffDpi($stream): ?array
+{
+    // Read the primary TIFF image directory, which holds the layout's resolution.
+    $header = fread($stream, 8);
+    if ($header === false || strlen($header) !== 8) return null;
+    $byteOrder = substr($header, 0, 2);
+    if ($byteOrder !== 'II' && $byteOrder !== 'MM') return null;
+    $short = $byteOrder === 'II' ? 'v' : 'n';
+    $long = $byteOrder === 'II' ? 'V' : 'N';
+    $directory = unpack("{$short}magic/{$long}offset", $header, 2);
+    if ($directory['magic'] !== 42 || $directory['offset'] < 8 || fseek($stream, $directory['offset']) !== 0) return null;
+    $countBytes = fread($stream, 2);
+    if ($countBytes === false || strlen($countBytes) !== 2) return null;
+    $count = unpack($short, $countBytes)[1];
+
+    $unit = 2; // TIFF defaults to inches when ResolutionUnit is absent.
+    $offsets = [];
+    for ($index = 0; $index < $count; $index++) {
+        $entry = fread($stream, 12);
+        if ($entry === false || strlen($entry) !== 12) return null;
+        $field = unpack("{$short}tag/{$short}type/{$long}count/{$long}offset", $entry);
+        if ($field['count'] !== 1) continue;
+        if ($field['tag'] === 296 && $field['type'] === 3) {
+            $unit = unpack($short, $entry, 8)[1];
+        }
+        if (in_array($field['tag'], [282, 283], true) && $field['type'] === 5) {
+            $offsets[$field['tag']] = $field['offset'];
+        }
+    }
+    if (!in_array($unit, [2, 3], true) || !isset($offsets[282], $offsets[283])) return null;
+
+    $dpi = [];
+    foreach ([282, 283] as $tag) {
+        if ($offsets[$tag] < 8 || fseek($stream, $offsets[$tag]) !== 0) return null;
+        $value = fread($stream, 8);
+        if ($value === false || strlen($value) !== 8) return null;
+        $ratio = unpack("{$long}numerator/{$long}denominator", $value);
+        if (!$ratio['numerator'] || !$ratio['denominator']) return null;
+        $dpi[] = ($ratio['numerator'] / $ratio['denominator']) * ($unit === 3 ? 2.54 : 1);
+    }
+    return $dpi;
+}
+
+function orderJpegDpi(array $metadata): ?array
+{
+    $exif = $metadata['APP1'] ?? '';
+    if (str_starts_with($exif, "Exif\0\0")) {
+        // EXIF embeds a TIFF directory with offsets relative to its own header.
+        $stream = fopen('php://memory', 'w+b');
+        if ($stream !== false) {
+            try {
+                fwrite($stream, substr($exif, 6));
+                rewind($stream);
+                $dpi = orderReadTiffDpi($stream);
+                if ($dpi !== null) return $dpi;
+            } finally {
+                fclose($stream);
+            }
+        }
+    }
+
+    $jfif = $metadata['APP0'] ?? '';
+    if (!str_starts_with($jfif, "JFIF\0") || strlen($jfif) < 14) return null;
+    $density = unpack('Cunit/nx/ny', $jfif, 7);
+    if (!in_array($density['unit'], [1, 2], true) || !$density['x'] || !$density['y']) return null;
+    $factor = $density['unit'] === 2 ? 2.54 : 1;
+    return [$density['x'] * $factor, $density['y'] * $factor];
+}
+
+function orderPngDpi(string $path): ?array
+{
+    $stream = @fopen($path, 'rb');
+    if ($stream === false) return null;
+
+    try {
+        if (fread($stream, 8) !== "\x89PNG\r\n\x1a\n") return null;
+        // pHYs contains physical pixel density and must precede image data.
+        while (true) {
+            $header = fread($stream, 8);
+            if ($header === false || strlen($header) !== 8) return null;
+            $chunk = unpack('Nlength/a4type', $header);
+            if (in_array($chunk['type'], ['IDAT', 'IEND'], true)) return null;
+            if ($chunk['type'] === 'pHYs') {
+                if ($chunk['length'] !== 9) return null;
+                $data = fread($stream, 9);
+                if ($data === false || strlen($data) !== 9) return null;
+                $density = unpack('Nx/Ny/Cunit', $data);
+                if ($density['unit'] !== 1 || !$density['x'] || !$density['y']) return null;
+                return [$density['x'] * 0.0254, $density['y'] * 0.0254];
+            }
+            if (fseek($stream, $chunk['length'] + 4, SEEK_CUR) !== 0) return null;
+        }
+    } finally {
+        fclose($stream);
+    }
 }
 
 function orderFileDimensionsMm(string $path, string $mime): ?array
@@ -140,26 +280,18 @@ function orderFileDimensionsMm(string $path, string $mime): ?array
             }
         }
     } elseif (str_starts_with($mime, 'image/')) {
-        $image = @getimagesize($path);
+        $image = @getimagesize($path, $metadata);
         if ($image) {
-            $dpiX = $dpiY = 96;
-            if (function_exists('exif_read_data') && in_array($mime, ['image/jpeg', 'image/tiff'], true)) {
-                $exif = @exif_read_data($path);
-                if (is_array($exif) && isset($exif['XResolution'], $exif['YResolution'])) {
-                    $toFloat = static function ($value): float {
-                        $parts = explode('/', (string) $value, 2);
-                        return (float) $parts[0] / max(0.000001, (float) ($parts[1] ?? 1));
-                    };
-                    $unit = (int) ($exif['ResolutionUnit'] ?? 2);
-                    if ($unit === 2 || $unit === 3) {
-                        $factor = $unit === 3 ? 2.54 : 1;
-                        $dpiX = $toFloat($exif['XResolution']) * $factor;
-                        $dpiY = $toFloat($exif['YResolution']) * $factor;
-                    }
-                }
-            }
-            if ($dpiX === 96 && $dpiY === 96) $estimated = true;
-            $widthMm = (float) $image[0] * 25.4 / max(1, $dpiX); $heightMm = (float) $image[1] * 25.4 / max(1, $dpiY);
+            $dpi = match ($image[2]) {
+                IMAGETYPE_TIFF_II, IMAGETYPE_TIFF_MM => orderTiffDpi($path),
+                IMAGETYPE_JPEG => orderJpegDpi($metadata),
+                IMAGETYPE_PNG => orderPngDpi($path),
+                default => null,
+            };
+            [$dpiX, $dpiY] = $dpi ?? [96, 96];
+            $estimated = $dpi === null;
+            $widthMm = (float) $image[0] * 25.4 / $dpiX;
+            $heightMm = (float) $image[1] * 25.4 / $dpiY;
         }
     }
     if (!$widthMm || !$heightMm || $widthMm > 100000 || $heightMm > 100000) return null;

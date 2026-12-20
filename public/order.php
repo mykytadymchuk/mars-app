@@ -39,7 +39,7 @@ if ($printer && $status === 'В роботі') foreach ($items as $itemIndex => 
     }
 }
 $statusClass = $status === 'Готове' ? 'status-complete' : ($status === 'Скасовано' ? 'status-cancelled' : 'status-active');
-$actionErrors = ['file_too_large' => 'Файл завеликий. Максимальний розмір — 20 МБ.', 'file_upload_failed' => 'Не вдалося завантажити файл.', 'material_selection' => 'Не вдалося списати матеріал. Перевірте вибрані одиниці та їхній залишок.'];
+$actionErrors = ['print_file_required' => 'Для кожної позиції потрібен файл для друку.', 'file_too_large' => 'Файл завеликий. Максимальний розмір — 20 МБ.', 'file_upload_failed' => 'Не вдалося завантажити файл.', 'material_selection' => 'Не вдалося списати матеріал. Перевірте вибрані одиниці та їхній залишок.'];
 $actionError = $_GET['error'] ?? '';
 ?>
 <!doctype html>
@@ -75,11 +75,11 @@ $actionError = $_GET['error'] ?? '';
       <form class="material-use-form" method="post" action="services/orderActionProcess.php" id="material-use-form">
         <input type="hidden" name="id" value="<?= htmlText($id) ?>" /><input type="hidden" name="action" value="printer_finish" />
         <h2>Матеріал для друку</h2>
-        <?php foreach ($items as $itemIndex => $item): $dimensions = $item['designerFile']['dimensionsMm'] ?? null; ?>
+        <?php foreach ($items as $itemIndex => $item): $dimensions = orderPrintDimensionsMm($item, $id); ?>
           <div class="material-use-row"><b>Позиція <?= $itemIndex + 1 ?> · <?= htmlText($item['materialName'] ?? '') ?></b>
             <?php if ($dimensions): ?><span class="print-dimensions" data-width="<?= (float) $dimensions['width'] ?>" data-height="<?= (float) $dimensions['height'] ?>">Розмір файлу<?= !empty($dimensions['estimated']) ? ' (оцінка при 96 DPI)' : '' ?>: <?= number_format((float) $dimensions['width'], 2, ',', ' ') ?> × <?= number_format((float) $dimensions['height'], 2, ',', ' ') ?> мм</span>
               <label class="rotate-print"><input type="checkbox" name="rotated[<?= $itemIndex ?>]" value="1" /> Повернути на 90°</label>
-            <?php else: ?><span>Розмір файлу не визначено. Дизайнер має завантажити PDF, SVG або зображення.</span><?php endif; ?>
+            <?php else: ?><span>Розмір файлу для друку не визначено. Потрібен PDF, SVG або зображення з визначеними розмірами.</span><?php endif; ?>
             <label>Конкретна одиниця матеріалу
               <select name="entityId[<?= $itemIndex ?>]" required <?= !$dimensions || empty($stockEntitiesByItem[$itemIndex]) ? 'disabled' : '' ?>><option value="">Оберіть залишок</option>
                 <?php foreach (($stockEntitiesByItem[$itemIndex] ?? []) as $entity): $entityDimensions = orderEntityDimensionsMm($entity); ?><option value="<?= htmlText((string) $entity['_id']) ?>" data-width="<?= $entityDimensions['width'] ?? '' ?>" data-height="<?= $entityDimensions['height'] ?? '' ?>" data-type="<?= htmlText($entity['type'] ?? '') ?>"><?= htmlText(orderEntityLabel($entity)) ?></option><?php endforeach; ?>
@@ -90,7 +90,7 @@ $actionError = $_GET['error'] ?? '';
         <button class="order-action-button" type="submit"><?= $hasPostworks ? 'Передати на постобробку' : 'Завершити друк та списати матеріал' ?></button>
       </form>
     <?php endif; ?>
-    <?php foreach ($items as $index => $item): ?>
+    <?php foreach ($items as $index => $item): $printFile = orderPrintFile($item); $dimensions = orderPrintDimensionsMm($item, $id); ?>
       <section class="order-detail-item"><h2>Позиція <?= $index + 1 ?></h2>
         <div class="order-detail-grid"><p><b>Тип друку:</b> <?= htmlText($item['printType'] ?? '') ?></p><p><b>Підготовка:</b> <?= htmlText($item['preparation'] ?? 'Не потрібна') ?></p><p><b>Матеріал:</b> <?= htmlText($item['materialName'] ?? '') ?></p>
           <?php foreach (($item['parameters'] ?? []) as $parameter): ?><p><b><?= htmlText($parameter['name'] ?? '') ?>:</b> <?= htmlText($parameter['value'] ?? '') ?></p><?php endforeach; ?>
@@ -98,10 +98,14 @@ $actionError = $_GET['error'] ?? '';
           <?php if (!empty($item['materialUsage'])): ?><p><b>Використаний складський залишок:</b> <?= htmlText($item['materialUsage']['entityLabel'] ?? '') ?>; списано <?= number_format((float) ($item['materialUsage']['percentageUsed'] ?? 0), 2, ',', ' ') ?>%<?= !empty($item['materialUsage']['rotated']) ? '; макет повернуто' : '' ?></p><?php endif; ?>
         </div>
         <div class="order-files">
+          <?php if ($printer && $printFile): ?>
+            <a href="services/downloadOrderFile.php?id=<?= rawurlencode($id) ?>&amp;item=<?= $index ?>&amp;type=print">Завантажити файл для друку: <?= htmlText($printFile['originalName'] ?? 'Файл') ?></a>
+          <?php elseif (!$printer): ?>
           <?php if (!empty($item['managerFile']['storedName'])): ?><a href="services/downloadOrderFile.php?id=<?= rawurlencode($id) ?>&amp;item=<?= $index ?>&amp;type=manager">Завантажити файл менеджера: <?= htmlText($item['managerFile']['originalName'] ?? 'Файл') ?></a><?php endif; ?>
           <?php if (!empty($item['designerFile']['storedName'])): ?><a href="services/downloadOrderFile.php?id=<?= rawurlencode($id) ?>&amp;item=<?= $index ?>&amp;type=designer">Завантажити файл дизайнера: <?= htmlText($item['designerFile']['originalName'] ?? 'Файл') ?></a><?php endif; ?>
-          <?php if (!empty($item['designerFile']['dimensionsMm'])): ?><p>Розмір макету<?= !empty($item['designerFile']['dimensionsMm']['estimated']) ? ' (оцінка при 96 DPI)' : '' ?>: <?= number_format((float) $item['designerFile']['dimensionsMm']['width'], 2, ',', ' ') ?> × <?= number_format((float) $item['designerFile']['dimensionsMm']['height'], 2, ',', ' ') ?> мм</p><?php endif; ?>
-          <?php if ($designer && $designerOwnsOrder): ?><form class="designer-file-form" method="post" action="services/orderActionProcess.php" enctype="multipart/form-data"><input type="hidden" name="id" value="<?= htmlText($id) ?>" /><input type="hidden" name="action" value="designer_upload" /><input type="hidden" name="itemIndex" value="<?= $index ?>" /><label>Завантажити або оновити файл макету <input type="file" name="designerFile" required /></label><button class="order-action-button" type="submit">Завантажити файл</button></form><?php elseif ($designer && !$designerOwnsOrder && $status === 'Підготовка макету'): ?><p>Замовлення прийняв дизайнер <?= htmlText($order['assignedDesignerUsername'] ?? '') ?>.</p><?php endif; ?>
+          <?php endif; ?>
+          <?php if ($dimensions): ?><p>Розмір макету<?= !empty($dimensions['estimated']) ? ' (оцінка при 96 DPI)' : '' ?>: <?= number_format((float) $dimensions['width'], 2, ',', ' ') ?> × <?= number_format((float) $dimensions['height'], 2, ',', ' ') ?> мм</p><?php endif; ?>
+          <?php if ($designer && $designerOwnsOrder): ?><form class="designer-file-form" method="post" action="services/orderActionProcess.php" enctype="multipart/form-data"><input type="hidden" name="id" value="<?= htmlText($id) ?>" /><input type="hidden" name="action" value="designer_upload" /><input type="hidden" name="itemIndex" value="<?= $index ?>" /><label><?= $printFile ? 'Завантажити або оновити файл макету' : 'Завантажте файл макету для цієї позиції' ?> <input type="file" name="designerFile" required /></label><button class="order-action-button" type="submit">Завантажити файл</button></form><?php elseif ($designer && !$designerOwnsOrder && $status === 'Підготовка макету'): ?><p>Замовлення прийняв дизайнер <?= htmlText($order['assignedDesignerUsername'] ?? '') ?>.</p><?php endif; ?>
         </div>
         <div class="order-comments"><p><b>Коментар дизайнеру:</b> <?= nl2br(htmlText($item['designerComment'] ?? '')) ?: '—' ?></p><p><b>Коментар друкарю:</b> <?= nl2br(htmlText($item['printerComment'] ?? '')) ?: '—' ?></p><p><b>Коментар постобробнику:</b> <?= nl2br(htmlText($item['postworkerComment'] ?? '')) ?: '—' ?></p></div>
       </section>

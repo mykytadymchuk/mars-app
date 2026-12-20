@@ -17,6 +17,8 @@ $status = (string) ($order['status'] ?? 'Створено');
 $nextStatus = null;
 $message = '';
 $materialUsage = [];
+$statusFilter = ['_id' => $objectId];
+$items = $order['items'] ?? [];
 
 switch ($action) {
     case 'designer_accept':
@@ -35,13 +37,16 @@ switch ($action) {
         header('Location: ../order.php?id=' . rawurlencode($id)); exit;
     case 'designer_finish':
         if (!orderIsDesigner($user) || $status !== 'Підготовка макету' || !orderDesignerOwns($order, $user)) break;
+        if (!orderHasPrintFiles($items)) { header('Location: ../order.php?id=' . rawurlencode($id) . '&error=print_file_required'); exit; }
         $finished = $ordersCollection->updateOne(
-            ['_id' => $objectId, 'status' => 'Підготовка макету', 'assignedDesignerId' => $user['_id']],
+            ['_id' => $objectId, 'status' => 'Підготовка макету', 'assignedDesignerId' => $user['_id'], 'items' => $items],
             ['$set' => ['status' => 'Очікує виконання', 'updatedAt' => new MongoDB\BSON\UTCDateTime()], '$push' => ['history' => orderLogEntry($user, 'Підготовку макету завершено. Замовлення очікує виконання.')]]
         );
         header('Location: ../order.php?id=' . rawurlencode($id)); exit;
     case 'printer_accept':
         if (!orderIsPrinter($user) || $status !== 'Очікує виконання') break;
+        if (!orderHasPrintFiles($items)) { header('Location: ../order.php?id=' . rawurlencode($id) . '&error=print_file_required'); exit; }
+        $statusFilter += ['status' => $status, 'items' => $items];
         $nextStatus = 'В роботі'; $message = 'Друкар прийняв замовлення в роботу.'; break;
     case 'printer_wait_material':
         if (!orderIsPrinter($user) || $status !== 'В роботі') break;
@@ -57,7 +62,7 @@ switch ($action) {
         if (!is_array($chosenEntities)) break;
         $valid = true;
         foreach (($order['items'] ?? []) as $index => $item) {
-            $fileSize = $item['designerFile']['dimensionsMm'] ?? null;
+            $fileSize = orderPrintDimensionsMm($item, $id);
             if (!$fileSize || empty($chosenEntities[$index])) { $valid = false; break; }
             try { $entityId = new ObjectId((string) $chosenEntities[$index]); } catch (Throwable $e) { $valid = false; break; }
             $entity = $stockCollection->findOne(['_id' => $entityId, 'materialName' => $item['materialName'] ?? '']);
@@ -133,7 +138,7 @@ switch ($action) {
 if ($nextStatus !== null) {
     $set = ['status' => $nextStatus, 'updatedAt' => new MongoDB\BSON\UTCDateTime()];
     foreach ($materialUsage as $index => $usage) $set['items.' . $index . '.materialUsage'] = $usage;
-    $ordersCollection->updateOne(['_id' => $objectId], [
+    $ordersCollection->updateOne($statusFilter, [
         '$set' => $set,
         '$push' => ['history' => orderLogEntry($user, $message)]
     ]);

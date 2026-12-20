@@ -10,8 +10,9 @@ try { $orderId = new ObjectId((string) ($_GET['id'] ?? '')); } catch (Throwable 
 $order = $ordersCollection->findOne(['_id' => $orderId]);
 $itemIndex = filter_var($_GET['item'] ?? null, FILTER_VALIDATE_INT);
 $type = (string) ($_GET['type'] ?? '');
-if (!$order || !orderCanView($order, $user) || $itemIndex === false || !isset($order['items'][$itemIndex]) || !in_array($type, ['manager', 'designer'], true)) { http_response_code(404); exit; }
-$file = $order['items'][$itemIndex][$type . 'File'] ?? null;
+if (!$order || !orderCanView($order, $user) || $itemIndex === false || !isset($order['items'][$itemIndex]) || !in_array($type, ['manager', 'designer', 'print'], true)) { http_response_code(404); exit; }
+$item = $order['items'][$itemIndex];
+$file = $type === 'print' ? orderPrintFile($item) : ($item[$type . 'File'] ?? null);
 if (!$file || empty($file['storedName'])) { http_response_code(404); exit; }
 $path = __DIR__ . '/../src/orders/' . (string) $orderId . '/' . basename((string) $file['storedName']);
 if (!is_file($path)) { http_response_code(404); exit; }
